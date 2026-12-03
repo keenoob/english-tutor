@@ -67,14 +67,18 @@ export async function startRecording(cb: RecorderCallbacks, lang: SpeechLang = "
 
 function startWeb(cb: RecorderCallbacks, lang: SpeechLang): Recorder {
   const Ctor = webRecognitionCtor();
-  if (!Ctor) throw new Error("Seu navegador não suporta reconhecimento de voz. Use o Chrome ou digite.");
+  if (!Ctor) throw new Error("Seu navegador não suporta reconhecimento de voz (o Firefox não tem). Use o Google Chrome ou digite.");
   const rec = new Ctor();
   rec.lang = lang;
   rec.continuous = true;
   rec.interimResults = true;
 
   let finalText = "";
+  let heardSomething = false;
+  let errorShown = false;
+  const startedAt = Date.now();
   rec.onresult = (e: any) => {
+    heardSomething = true;
     let interim = "";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const r = e.results[i];
@@ -84,13 +88,48 @@ function startWeb(cb: RecorderCallbacks, lang: SpeechLang): Recorder {
     cb.onText((finalText + interim).trim());
   };
   rec.onerror = (e: any) => {
-    if (e.error === "no-speech" || e.error === "aborted") return;
-    if (e.error === "not-allowed") cb.onError("Permissão de microfone negada.");
-    else cb.onError(`Erro no reconhecimento de voz: ${e.error}`);
+    if (e.error === "aborted") return;
+    if (e.error === "no-speech") return; // tratado no onend, que vem logo depois
+    errorShown = true;
+    cb.onError(webErrorMessage(e.error));
   };
-  rec.onend = () => cb.onEnd();
-  rec.start();
+  rec.onend = () => {
+    // Terminou sem reconhecer nada: quase sempre o navegador está ouvindo o dispositivo errado
+    // (comum no Linux com PipeWire/PulseAudio) ou o microfone está mudo. Avisa em vez de sumir calado.
+    // Ignora toques rápidos (abriu e fechou o microfone sem falar).
+    if (!heardSomething && !errorShown && Date.now() - startedAt > 2000) {
+      cb.onError(
+        "Não reconheci nenhuma fala. Confira se o microfone certo está selecionado no ícone 🎤 da barra de endereço " +
+          "e nas configurações de som do sistema, e se ele não está mudo.",
+      );
+    }
+    cb.onEnd();
+  };
+  try {
+    rec.start();
+  } catch (e) {
+    throw new Error(`Não foi possível iniciar o microfone: ${e instanceof Error ? e.message : String(e)}`);
+  }
   return { stop: () => rec.stop() };
+}
+
+/** Traduz os códigos da Web Speech API em mensagens que dizem o que fazer. */
+function webErrorMessage(code: string): string {
+  switch (code) {
+    case "not-allowed":
+      return "Permissão de microfone negada. Libere o microfone no cadeado da barra de endereço (só funciona em localhost ou HTTPS).";
+    case "service-not-allowed":
+    case "network":
+      // Chromium, Brave, Edge e afins expõem a API, mas o serviço de reconhecimento
+      // só atende o Google Chrome. É o caso mais comum no Linux.
+      return "O reconhecimento de voz deste navegador não está disponível (comum no Linux com Chromium, Brave ou Edge). Use o Google Chrome, verifique a internet ou digite a resposta.";
+    case "audio-capture":
+      return "Nenhum microfone encontrado. Confira se ele está conectado e selecionado nas configurações de som do sistema e do navegador.";
+    case "language-not-supported":
+      return "Este navegador não reconhece voz neste idioma. Use o Google Chrome ou digite.";
+    default:
+      return `Erro no reconhecimento de voz: ${code}`;
+  }
 }
 
 async function startNative(cb: RecorderCallbacks, lang: SpeechLang): Promise<Recorder> {

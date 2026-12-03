@@ -113,14 +113,29 @@ que também precisa rodar na web, Capacitor é o caminho mais curto.
 
 ## Rodar na web
 
-```powershell
-cd "e:\projetos\tutor-ingles"
+```bash
+cd tutor-ingles
 npm install
 npm run dev
 ```
 
 Abra o endereço que aparecer (ex.: http://localhost:5173). Na primeira vez, cole a chave da API em ⚙️ Configurações.
-Use o **Chrome ou o Edge**, que suportam reconhecimento de voz.
+Use o **Google Chrome** (no Windows, o Edge também funciona), que suporta reconhecimento de voz.
+
+> **Linux:** o microfone só funciona no **Google Chrome**. Chromium da distro, Brave, Vivaldi, Opera e Edge
+> mostram o botão 🎤, mas o serviço de reconhecimento recusa a conexão (erro `network`). O Firefox não tem
+> reconhecimento de voz. Se aparecer "Nenhum microfone encontrado" ou "Não reconheci nenhuma fala", o Chrome
+> provavelmente está ouvindo o dispositivo errado ou um microfone mudo:
+> 1. Em `chrome://settings/content/microphone`, escolha o microfone certo na lista (fuja de "Monitor of…").
+> 2. No sistema (Configurações de som ou `pavucontrol`, aba *Gravação*/*Dispositivos de entrada*), confira se o
+>    nível se mexe quando você fala e se a entrada não está mudada ou com volume zero.
+> 3. Teste na demo oficial do Google: https://www.google.com/intl/en/chrome/demos/speech.html. Se lá também não
+>    reconhecer, o problema é o Chrome ou o sistema, não o app.
+> 4. Chrome instalado via **Flatpak/Snap** pode não ter acesso ao microfone; prefira o `.deb`/`.rpm` oficial.
+>
+> Para a voz do tutor
+> (leitura em voz alta), o Chrome no Linux usa o `speech-dispatcher`: se ficar mudo, instale-o com uma voz
+> (ex.: `sudo apt install speech-dispatcher espeak-ng`).
 
 > Dica: como o `dev` roda com `--host`, você também pode abrir no celular pelo IP do PC na mesma rede Wi‑Fi.
 > O microfone do navegador só funciona em `localhost` ou HTTPS, então no celular use o APK ou publique com HTTPS.
